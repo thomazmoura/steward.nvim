@@ -5,7 +5,7 @@ The environment's settings, edited as text in Neovim, in the style of
 settings side of [dev-environment](https://github.com/thomazmoura/dev-environment): what its
 tmux scripts read, steward edits.
 
-There are two screens: the **project folders** the tmux session pickers offer, and the **tmux themes**, which set each session's colour.
+There are three screens: the **project folders** the tmux session pickers offer, the **tmux themes**, which set each session's colour, and the **project settings**, which dev-environment's NeoVim applies per project.
 
 ## Project folders (`:Steward projects`)
 
@@ -39,9 +39,10 @@ A path is relative to the code folder, `~/…`, or absolute. Relative paths let 
 The screen:
 
 ```
-Project folders                                                 Reload
+Project folders
 Saved in     ~/.config/dev-environment/code-folder
              ~/.config/dev-environment/projects.json
+                                                   Reload
 ─────────────────────────── ◇ ───────────────────────────
 Code folder   where the projects are
 └─ /Git   24 folders
@@ -63,7 +64,8 @@ Individual directories   listed themselves
 | Key | |
 |---|---|
 | `<leader><leader>` (normal), `<C-CR>` (insert) | Save. `:w` does nothing, so an auto-save plugin never saves a half-typed path |
-| `<leader>R`, `<CR>` on the title | Reload (asks first when there are edits) |
+| `<leader>R`, `<CR>` on Reload | Reload (asks first when there are edits) |
+| `<CR>` on the title | Pick a Steward screen (projects, themes, settings) and go to it |
 | `<CR>` on a path | A float listing the folders it adds |
 | `gf` | Open the folder |
 | `{` / `}`, `g1` / `g2` | Previous / next section, go to a section |
@@ -119,8 +121,9 @@ The file is `$XDG_CONFIG_HOME/dev-environment/themes.json`:
 The screen:
 
 ```
-Tmux themes                                                     Reload
+Tmux themes
 Saved in     ~/.config/dev-environment/themes.json
+                                                   Reload
 ─────────────────────────── ◇ ───────────────────────────
 Themes   a name and its #rrggbb accent colour
 ├─ moon: #00abab   ██  used by 1
@@ -158,6 +161,63 @@ Assignments   default, default (ssh|docker), Directory, SessionName, Directory@H
 
   Folders are written as the projects screen shows them, with `./` before a top-level one. A key starting with `/` or `~` also completes any folder. Keys already assigned are left out, and suggestions starting with what you typed come first.
 
+## Project settings (`:Steward settings`)
+
+Settings per project, which dev-environment's NeoVim applies
+(`modules/nvim-config/lua/config/project_settings.lua`). The file is
+`$XDG_CONFIG_HOME/dev-environment/project-settings.json`. It stays on the machine, so nothing is
+committed to the projects' repositories:
+
+```json
+{
+  "version": 1,
+  "projects": {
+    "./RelentlessBadger": { "sql": { "dialect": "postgres" } },
+    "~/work/client-x": { "sql": { "dialect": "sqlserver" } },
+    "ApolloEnv": { "sql": { "dialect": "postgres" } }
+  }
+}
+```
+
+- **Projects:** a project is written as a key on the themes screen is:
+  - **Directory**, when it's path-like (it starts with `/` or `~`, or has a `/`): relative to the code folder, `~/…`, or absolute, as in `projects.json`. A folder of the code folder is `./name`. It holds the files in it and under it, and the deepest one holding a file wins. It may be missing.
+  - **SessionName**, anything else: NeoVim running in the tmux session of that name or `prefix,$` label. No session needs to have it yet.
+
+  A setting comes from the deepest Directory holding the file, else from its session's SessionName. `@Host` and `default` keys aren't projects: each machine reads its own file.
+- **Settings:** a setting's key is its path in the project's object, dotted (`sql.dialect`). The settings steward knows are checked:
+
+  | Setting | Values | What it does |
+  |---|---|---|
+  | `sql.dialect` | `sqlserver`, `postgres` | The SQL language servers of the project's `.sql` files, unless the buffer has a dadbod connection or a pin (`:SqlDialect`) |
+
+  Other keys are kept as typed. A value that reads as JSON (`true`, `3`, `[1, 2]`) is saved as that, anything else as a string.
+- **When it applies:** NeoVim reads the file again when it changes, so a save applies to the next `.sql` buffer it checks (on open, on leaving insert mode and on write).
+
+The screen:
+
+```
+Project settings
+Code folder  ~/code  where relative projects are
+Saved in     ~/.config/dev-environment/project-settings.json
+                                                   Reload
+─────────────────────────── ◇ ───────────────────────────
+Projects   a project folder, then its settings one level under it
+├─ ./RelentlessBadger   folder  ~/code/RelentlessBadger
+│  └─ sql.dialect: postgres   language servers of its .sql files
+├─ ~/work/client-x   folder (missing)
+│  └─ sql.dialect: sqlserver   language servers of its .sql files
+└─ ApolloEnv   named session
+   └─ sql.dialect: postgres   language servers of its .sql files  changed from sqlserver
+```
+
+- **Editing:** the indentation is the hierarchy. One level in (3 spaces) is a project, and two levels in is a setting of the project above it, as `key: value`. `o` below a project or a setting opens a setting's line, and `<C-d>` (or `<<`) on it makes it a new project's. Leaving insert mode evens a partial indent out to a whole level.
+- **Hints:** a project says whether it's a `folder` (with where a relative one points) or a `named session`, muted with `(missing)` or `(no such name)` while it has no effect. A setting says what it does, or that steward doesn't know it. Others mark `new` and `changed from …` since the last load.
+- **Errors:** these block saving: a setting before any project, a setting that isn't `key: value`, an `@Host` or `default` project, a project that is a file, the same project twice, the same key twice in a project, a key that isn't names joined by dots, a key with settings under it (`a` and `a.b`), a value a known setting doesn't take, and an edited header line.
+- **Keys:** the same save and reload keys as the other screens. `{` / `}` move to the previous/next project, and `gf` opens the project's folder. Completion opens as you type, as on the themes screen:
+  - **on a project's line:** the local sessions' `prefix,$` names and names, then the folders the pickers offer, `./name` for one of the code folder's (any folder after `/` or `~`);
+  - **on a setting's line:** the known settings the project lacks;
+  - **after `key: `:** that setting's values.
+
 ## Setup
 
 With lazy.nvim:
@@ -170,6 +230,9 @@ With lazy.nvim:
     projects = {
       file = nil,        -- default: $XDG_CONFIG_HOME/dev-environment/projects.json
       code_folder = nil, -- a path or a function; default: as described above
+    },
+    settings = {
+      file = nil,        -- default: $XDG_CONFIG_HOME/dev-environment/project-settings.json
     },
     themes = {
       file = nil,        -- default: $XDG_CONFIG_HOME/dev-environment/themes.json

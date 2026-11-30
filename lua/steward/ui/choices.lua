@@ -172,6 +172,38 @@ function M.refresh(bufnr)
   end
 end
 
+-- blink.cmp: open the menu where it would not open by itself, as the native menu does. blink
+-- shows it on a keyword character, but not on an empty line (a new one, from o), after a
+-- ": " (a blank is a blocked trigger) or after a "." or "/": there the choices of the value just
+-- started are shown at once, as a dropdown
+local function open_blink(bufnr)
+  local source = sources[bufnr]
+  if not source or source.engine ~= "blink" or vim.fn.mode() ~= "i" then
+    return
+  end
+  local blink = package.loaded["blink.cmp"]
+  if not blink or not blink.is_menu_visible then
+    return
+  end
+  local col = vim.api.nvim_win_get_cursor(0)[2]
+  local before = vim.api.nvim_get_current_line():sub(col, col)
+  if before:match("[%w_]") then
+    return
+  end
+  local completion = M.choice_completion()
+  if completion and #completion.matches > 0 then
+    -- Scheduled: blink closes its menu on a blank after this autocmd runs. With nothing typed
+    -- yet, an open menu is asked again: the line may have changed level (<C-d> on the project
+    -- settings screen) without a key blink would query on
+    vim.schedule(function()
+      if vim.api.nvim_get_current_buf() == bufnr and vim.fn.mode() == "i"
+        and (completion.base == "" or not blink.is_menu_visible()) then
+        pcall(blink.show, { providers = { "steward" } })
+      end
+    end)
+  end
+end
+
 -- Pick the completion engine on the first insert: blink.cmp when available, the native menu
 -- otherwise (with blink.cmp, if loaded, kept out of the way)
 local function setup_engine(bufnr)
@@ -238,6 +270,10 @@ function M.attach(bufnr, source)
     buffer = bufnr,
     callback = function()
       setup_engine(bufnr)
+      -- After o: the empty line's choices at once (scheduled: insert mode starts after this)
+      vim.schedule(function()
+        open_blink(bufnr)
+      end)
     end,
   })
   vim.api.nvim_create_autocmd({ "TextChangedI", "TextChangedP" }, {
@@ -245,6 +281,7 @@ function M.attach(bufnr, source)
     buffer = bufnr,
     callback = function()
       autocomplete(bufnr)
+      open_blink(bufnr)
     end,
   })
   vim.api.nvim_create_autocmd("BufWipeout", {

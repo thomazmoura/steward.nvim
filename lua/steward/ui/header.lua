@@ -1,15 +1,17 @@
 -- Header of steward's screens, in workhorse.nvim's style (its ui/header.lua, trimmed): the
--- screen's name with its action right-aligned, read-only information lines, then the
+-- screen's name, read-only information lines, the action right-aligned on a line of its own, then the
 -- "───── ◇ ─────" rule, with the editable content right below it:
 --
---   Project folders                                                 Reload
+--   Project folders
 --   Code folder  ~/code  (read-only)
+--   Saved in     ~/.config/dev-environment/projects.json
+--                                                       Reload
 --   ─────────────────────────── ◇ ───────────────────────────
 --   Parent directories
 --
 -- The header lines are empty and all their text is virtual: it never ends up in yanks, searches
 -- or the parsed lines, and what it shows (the code folder) cannot be edited. A header line that
--- was typed on or deleted blocks saving (M.check). <CR> on a header line runs its action.
+-- was typed on or deleted blocks saving (M.check). <CR> on the action's line runs it; <CR> on the title picks a Steward screen.
 local M = {}
 
 local ns = vim.api.nvim_create_namespace("steward_header")
@@ -28,14 +30,20 @@ function M.rule(width)
 end
 
 --- A header: `title`, `info` (a list of lines, each a list of { text, hl } chunks) and `action`
---- ({ text, fn(bufnr) }, shown right-aligned on the title's line and run by <CR> there)
+--- ({ text, fn(bufnr) }, shown right-aligned on its own line after `info` and run by <CR> there)
 ---@param title string
 ---@param info table|nil
 ---@param action table|nil
 ---@return table
 function M.new(title, info, action)
   info = info or {}
-  return { title = title, info = info, action = action, size = #info + 2 }
+  return {
+    title = title,
+    info = info,
+    action = action,
+    action_lnum = action and #info + 2 or nil,
+    size = #info + 2 + (action and 1 or 0),
+  }
 end
 
 --- The header's (empty) lines followed by `lines`, to set as the buffer's content
@@ -80,11 +88,11 @@ function M.draw(bufnr)
     end
   end
   draw(1, { virt_text = { { header.title, "StewardHeader" } }, virt_text_pos = "overlay" })
-  if header.action then
-    draw(1, { virt_text = { { header.action[1], "StewardAction" } }, virt_text_pos = "right_align" })
-  end
   for index, chunks in ipairs(header.info) do
     draw(index + 1, { virt_text = chunks, virt_text_pos = "overlay" })
+  end
+  if header.action then
+    draw(header.action_lnum, { virt_text = { { header.action[1], "StewardAction" } }, virt_text_pos = "right_align" })
   end
   draw(header.size, { virt_text = M.rule(header.width), virt_text_pos = "overlay" })
 end
@@ -132,10 +140,19 @@ function M.size(bufnr)
   return headers[bufnr] and headers[bufnr].size or 0
 end
 
---- What <CR> on a line runs (called with the buffer), when it is the header's title line
+--- What <CR> on a line runs (called with the buffer): the picker of Steward screens on the
+--- title line, the header's action on its own line, nil elsewhere
 function M.action(bufnr, lnum)
   local header = headers[bufnr]
-  if header and header.action and lnum == 1 then
+  if not header then
+    return nil
+  end
+  if lnum == 1 then
+    return function()
+      require("steward").pick()
+    end
+  end
+  if header.action and lnum == header.action_lnum then
     return header.action[2]
   end
 end

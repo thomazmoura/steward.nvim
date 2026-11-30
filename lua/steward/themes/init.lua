@@ -1,8 +1,9 @@
 -- The themes screen (:Steward themes): themes.json as an editable buffer, in the style of the
 -- projects screen.
 --
---   Tmux themes                                                     Reload
+--   Tmux themes
 --   Saved in     ~/.config/dev-environment/themes.json
+--                                                       Reload
 --   ─────────────────────────── ◇ ───────────────────────────
 --   Themes   a name and its #rrggbb accent colour
 --   ├─ moon: #00abab  ██  used by 1

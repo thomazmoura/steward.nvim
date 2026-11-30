@@ -7,7 +7,7 @@ local M = {}
 
 local ID = "steward"
 -- Filetypes of the screens completed by ui/choices.lua
-local FILETYPES = { "steward-projects", "steward-themes" }
+local FILETYPES = { "steward-projects", "steward-themes", "steward-settings" }
 
 local Source = {}
 Source.__index = Source

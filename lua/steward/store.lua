@@ -25,6 +25,16 @@
 --     "themes": [{ "name": "moon", "color": "#00abab" }],
 --     "assignments": [{ "match": "default", "theme": "moon" }]
 --   }
+--
+-- project-settings.json, settings per project folder (dev-environment's NeoVim reads it, in
+-- modules/nvim-config/lua/config/project_settings.lua):
+--
+--   {
+--     "version": 1,
+--     "projects": {
+--       "RelentlessBadger": { "sql": { "dialect": "postgres" } }
+--     }
+--   }
 local M = {}
 
 local uv = vim.uv or vim.loop
@@ -249,6 +259,80 @@ end
 ---@return string|nil err
 function M.save_themes(path, data)
   return M.write_atomic(path, M.encode_themes(data))
+end
+
+-- Project settings ---------------------------------------------------------------------------
+
+--- `value` as JSON with an object's keys sorted, so the file reads the same after each save
+local function sorted_json(value)
+  if type(value) ~= "table" then
+    return vim.json.encode(value)
+  end
+  if vim.tbl_isempty(value) then
+    return "{}"
+  end
+  if vim.islist(value) then
+    return "[" .. table.concat(vim.tbl_map(sorted_json, value), ", ") .. "]"
+  end
+  local keys = vim.tbl_keys(value)
+  table.sort(keys)
+  local fields = vim.tbl_map(function(key)
+    return vim.json.encode(key) .. ": " .. sorted_json(value[key])
+  end, keys)
+  return "{ " .. table.concat(fields, ", ") .. " }"
+end
+
+--- The project settings file at `path`: { projects = { { key, settings } } (sorted by key,
+--- ignoring case; projects whose settings are not an object left out), extra }. A missing file
+--- is an empty one; one that cannot be read or parsed is nil and the error.
+---@param path string
+---@return table|nil data
+---@return string|nil err
+function M.load_settings(path)
+  local decoded, missing, err = M.read_object(path)
+  if not decoded then
+    if missing then
+      return { projects = {}, extra = {} }
+    end
+    return nil, err
+  end
+  local data = { projects = {}, extra = extra_of(decoded, { "projects" }) }
+  local projects = type(decoded.projects) == "table" and not vim.islist(decoded.projects) and decoded.projects or {}
+  for key, settings in pairs(projects) do
+    if nonempty(key) and type(settings) == "table" and (vim.tbl_isempty(settings) or not vim.islist(settings)) then
+      table.insert(data.projects, { key = key, settings = settings })
+    end
+  end
+  table.sort(data.projects, function(a, b)
+    return a.key:lower() < b.key:lower()
+  end)
+  return data
+end
+
+--- The project settings file's text: one project a line, in the order given
+---@param data table { projects, extra }
+---@return string
+function M.encode_settings(data)
+  local projects = "{}"
+  if #(data.projects or {}) > 0 then
+    local fields = vim.tbl_map(function(project)
+      return vim.json.encode(project.key) .. ": " .. sorted_json(project.settings or {})
+    end, data.projects)
+    projects = "{\n    " .. table.concat(fields, ",\n    ") .. "\n  }"
+  end
+  return object({
+    '  "version": ' .. M.VERSION,
+    '  "projects": ' .. projects,
+  }, data.extra)
+end
+
+--- Write the project settings `data` to `path`
+---@param path string
+---@param data table
+---@return boolean ok
+---@return string|nil err
+function M.save_settings(path, data)
+  return M.write_atomic(path, M.encode_settings(data))
 end
 
 return M

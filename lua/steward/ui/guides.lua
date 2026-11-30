@@ -63,8 +63,8 @@ end
 -- [bufnr] = { first = fn(bufnr) -> the first line under the header, boundary = fn(line) }
 local screens = {}
 
---- 'indentexpr' of the screens: one level for every line under a section title, none for a title
---- (and the header's lines)
+--- 'indentexpr' of the screens: one level for every line under a section title (or the screen's
+--- `level`), none for a title (and the header's lines)
 function M.indent(lnum)
   local bufnr = vim.api.nvim_get_current_buf()
   local screen = screens[bufnr]
@@ -75,7 +75,10 @@ function M.indent(lnum)
     return 0
   end
   local line = vim.api.nvim_buf_get_lines(bufnr, lnum - 1, lnum, false)[1] or ""
-  return screen.boundary(line) and 0 or M.WIDTH
+  if screen.boundary(line) then
+    return 0
+  end
+  return M.WIDTH * (screen.level and screen.level(bufnr, lnum, line) or 1)
 end
 
 -- Put the line the cursor leaves insert mode on at its level (a path typed at the start of a line
@@ -99,9 +102,11 @@ end
 
 --- Indent options of a screen: a new line under a section starts one level in (o, O and <CR>,
 --- even below a title), a line left in insert mode is put at its level, >> and << move one level.
---- `first(bufnr)` is the first line under the header; `boundary(line)` tells a section title.
-function M.setup_buffer(bufnr, first, boundary)
-  screens[bufnr] = { first = first, boundary = boundary }
+--- `first(bufnr)` is the first line under the header; `boundary(line)` tells a section title;
+--- `level(bufnr, lnum, line)`, optional, the level of a line under a title (1 without it), for a
+--- screen whose lines nest (the project settings').
+function M.setup_buffer(bufnr, first, boundary, level)
+  screens[bufnr] = { first = first, boundary = boundary, level = level }
   vim.bo[bufnr].expandtab = true
   vim.bo[bufnr].shiftwidth = M.WIDTH
   vim.bo[bufnr].softtabstop = M.WIDTH

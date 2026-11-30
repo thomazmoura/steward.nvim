@@ -11,6 +11,9 @@ local subcommands = {
   themes = function()
     require("steward").themes()
   end,
+  settings = function()
+    require("steward").settings()
+  end,
 }
 
 vim.api.nvim_create_user_command("Steward", function(opts)
@@ -26,7 +29,7 @@ vim.api.nvim_create_user_command("Steward", function(opts)
   run(opts)
 end, {
   nargs = "?",
-  desc = "Steward: edit the environment's settings (projects: the tmux pickers' project folders; themes: the tmux theme colours)",
+  desc = "Steward: edit the environment's settings (projects: the tmux pickers' project folders; themes: the tmux theme colours; settings: the settings per project)",
   complete = function(lead)
     return vim.tbl_filter(function(name)
       return name:find(lead, 1, true) == 1

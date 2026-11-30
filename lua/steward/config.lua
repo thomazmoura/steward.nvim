@@ -26,13 +26,18 @@ local defaults = {
     -- (tmux then picks the file up on the next session switch or prefix+u)
     apply = nil,
   },
+  settings = {
+    -- The project settings file; nil is $XDG_CONFIG_HOME/dev-environment/project-settings.json,
+    -- where dev-environment's NeoVim reads it
+    file = nil,
+  },
 }
 
 M.options = vim.deepcopy(defaults)
 
 function M.setup(opts)
   M.options = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts or {})
-  for _, name in ipairs({ "projects", "themes" }) do
+  for _, name in ipairs({ "projects", "themes", "settings" }) do
     local file = M.options[name].file
     if file ~= nil and type(file) ~= "string" then
       vim.notify("steward: " .. name .. ".file must be a path", vim.log.levels.WARN)
@@ -63,6 +68,15 @@ function M.themes_file()
     return vim.fn.expand(file)
   end
   return config_home() .. "/dev-environment/themes.json"
+end
+
+--- The project settings file's path
+function M.settings_file()
+  local file = M.options.settings.file
+  if file then
+    return vim.fn.expand(file)
+  end
+  return config_home() .. "/dev-environment/project-settings.json"
 end
 
 --- The themes steward ships (defaults/themes.json in the plugin), shown while there is no file

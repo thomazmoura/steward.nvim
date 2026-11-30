@@ -1,9 +1,10 @@
 -- The project folders screen (:Steward projects): the code folder and projects.json as an
 -- editable buffer, in the style of workhorse.nvim's repository screens.
 --
---   Project folders                                                 Reload
+--   Project folders
 --   Saved in     ~/.config/dev-environment/code-folder
 --                ~/.config/dev-environment/projects.json
+--                                                       Reload
 --   ─────────────────────────── ◇ ───────────────────────────
 --   Code folder
 --   └─ /Git  24 folders

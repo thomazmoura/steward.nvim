@@ -212,3 +212,41 @@ T.test("a code folder set in setup() is shown and not saved", function()
   require("steward.projects").save(bufnr)
   T.eq(T.read(code_folder_file()), nil)
 end)
+
+T.test("Reload has a line of its own, and <CR> on the title picks a screen", function()
+  T.mkdirs("code/a")
+  T.write(file(), '{"parents": [], "folders": []}')
+  local steward = fresh()
+  local bufnr = steward.projects()
+  local header = require("steward.ui.header")
+  local size = header.size(bufnr)
+  -- Title, Code folder, Saved in, Reload, rule
+  T.eq(size, 5)
+  local reloaded = false
+  local reload = require("steward.projects").reload
+  require("steward.projects").reload = function()
+    reloaded = true
+  end
+  header.action(bufnr, size - 1)(bufnr)
+  require("steward.projects").reload = reload
+  T.eq(reloaded, true, "<CR> on the Reload line reloads")
+  T.eq(header.action(bufnr, 2), nil, "an information line has no action")
+  -- The title lists the screens; picking the current one keeps the buffer and its edits
+  local select = vim.ui.select
+  local listed, pick
+  vim.ui.select = function(items, opts, on_choice)
+    listed = vim.tbl_map(opts.format_item, items)
+    on_choice(items[pick])
+  end
+  vim.api.nvim_buf_set_lines(bufnr, -1, -1, false, { "   ~/notes" })
+  pick = 1
+  header.action(bufnr, 1)(bufnr)
+  T.eq(listed, { "Project folders  (current)", "Tmux themes", "Project settings" })
+  T.eq(vim.api.nvim_get_current_buf(), bufnr)
+  T.eq(vim.bo[bufnr].modified, true)
+  -- Picking another goes to it
+  pick = 2
+  header.action(bufnr, 1)(bufnr)
+  vim.ui.select = select
+  T.eq(vim.bo.filetype, "steward-themes")
+end)
