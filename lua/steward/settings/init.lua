@@ -7,8 +7,11 @@
 --                                                       Reload
 --   ─────────────────────────── ◇ ───────────────────────────
 --   Projects   a project folder, then its settings one level under it
+--   ├─ default   every other project
+--   │  └─ diagnostics.default: warn   lowest diagnostic level shown in the code
 --   ├─ ./RelentlessBadger   folder  ~/code/RelentlessBadger
---   │  └─ sql.dialect: postgres   language servers of its .sql files
+--   │  ├─ sql.dialect: postgres   language servers of its .sql files
+--   │  └─ diagnostics.postgres_lsp: hint   the same, for a language server or a filetype
 --   ├─ ~/work/client-x   folder (missing)
 --   │  └─ sql.dialect: sqlserver   language servers of its .sql files
 --   └─ ApolloEnv   named session
@@ -18,7 +21,8 @@
 -- the themes screen's keys); two levels in, a setting of the project above. o below a project
 -- or a setting opens a setting's line, and <C-d> (or <<) on it makes it a new project's.
 -- dev-environment's NeoVim gives a file the settings of the deepest folder holding it, else of
--- its session (modules/nvim-config/lua/config/project_settings.lua), and reads the file again
+-- its session, else of default (modules/nvim-config/lua/config/project_settings.lua; the
+-- diagnostics.* keys layer a project's over default's), and reads the file again
 -- when it changes, so a save applies to the next buffer it checks. <leader><leader> saves.
 local M = {}
 
@@ -147,6 +151,8 @@ local function decorate(bufnr)
       else
         add(chunks, "named session (no such name)", "StewardMuted")
       end
+    elseif project.kind == "default" then
+      add(chunks, "every other project", "StewardKind")
     else
       add(chunks, "not a project: a folder or a session's name", "StewardError")
     end
@@ -352,6 +358,7 @@ local function project_candidates(bufnr, base, lnum)
   local function nameable(name)
     return name ~= "" and parse.kind(name) == "session" and not name:find("@", 1, true)
   end
+  add("default", "every other project")
   for _, label in ipairs(require("steward.tmux").labels()) do
     if label.target == "" and nameable(label.label) then
       add(label.label, "named session")
@@ -409,7 +416,22 @@ local function line_choices(bufnr, lnum)
   end
   local result = {}
   for _, setting in ipairs(parse.SETTINGS) do
-    if not used[setting.key] then
+    if setting.pattern then
+      -- A family of keys: the language servers running in this Neovim, then the stem to finish
+      local names = {}
+      for _, client in ipairs(vim.lsp.get_clients()) do
+        names[client.name] = true
+      end
+      names = vim.tbl_keys(names)
+      table.sort(names)
+      for _, name in ipairs(names) do
+        local key = setting.key .. name
+        if key:match(setting.pattern) and not used[key] then
+          table.insert(result, { word = key .. parse.SEPARATOR, menu = setting.hint })
+        end
+      end
+      table.insert(result, { word = setting.key, menu = setting.hint })
+    elseif not used[setting.key] then
       table.insert(result, { word = setting.key .. parse.SEPARATOR, menu = setting.hint })
     end
   end

@@ -172,7 +172,8 @@ committed to the projects' repositories:
 {
   "version": 1,
   "projects": {
-    "./RelentlessBadger": { "sql": { "dialect": "postgres" } },
+    "default": { "diagnostics": { "default": "warn" } },
+    "./RelentlessBadger": { "sql": { "dialect": "postgres" }, "diagnostics": { "postgres_lsp": "hint" } },
     "~/work/client-x": { "sql": { "dialect": "sqlserver" } },
     "ApolloEnv": { "sql": { "dialect": "postgres" } }
   }
@@ -182,13 +183,16 @@ committed to the projects' repositories:
 - **Projects:** a project is written as a key on the themes screen is:
   - **Directory**, when it's path-like (it starts with `/` or `~`, or has a `/`): relative to the code folder, `~/…`, or absolute, as in `projects.json`. A folder of the code folder is `./name`. It holds the files in it and under it, and the deepest one holding a file wins. It may be missing.
   - **SessionName**, anything else: NeoVim running in the tmux session of that name or `prefix,$` label. No session needs to have it yet.
+  - **`default`**: the files no other project sets a section for. Listed first.
 
-  A setting comes from the deepest Directory holding the file, else from its session's SessionName. `@Host` and `default` keys aren't projects: each machine reads its own file.
+  A section comes from the deepest Directory holding the file, else from its session's SessionName, else from `default` (the `diagnostics` keys layer: a project's, then `default`'s). `@Host` and `default (ssh|docker)` keys aren't projects: each machine reads its own file.
 - **Settings:** a setting's key is its path in the project's object, dotted (`sql.dialect`). The settings steward knows are checked:
 
   | Setting | Values | What it does |
   |---|---|---|
   | `sql.dialect` | `sqlserver`, `postgres` | The SQL language servers of the project's `.sql` files, unless the buffer has a dadbod connection or a pin (`:SqlDialect`) |
+  | `diagnostics.default` | `error`, `warn`, `info`, `hint` | The lowest diagnostic level NeoVim shows in the code (virtual lines or text); the gutter signs and the line's float keep them all |
+  | `diagnostics.<server or filetype>` | the same | The same for one language server (`diagnostics.postgres_lsp`) or filetype (`diagnostics.sql`), over `diagnostics.default`; a server's key wins over its filetype's |
 
   Other keys are kept as typed. A value that reads as JSON (`true`, `3`, `[1, 2]`) is saved as that, anything else as a string.
 - **When it applies:** NeoVim reads the file again when it changes, so a save applies to the next `.sql` buffer it checks (on open, on leaving insert mode and on write).
@@ -211,11 +215,11 @@ Projects   a project folder, then its settings one level under it
 ```
 
 - **Editing:** the indentation is the hierarchy. One level in (3 spaces) is a project, and two levels in is a setting of the project above it, as `key: value`. `o` below a project or a setting opens a setting's line, and `<C-d>` (or `<<`) on it makes it a new project's. Leaving insert mode evens a partial indent out to a whole level.
-- **Hints:** a project says whether it's a `folder` (with where a relative one points) or a `named session`, muted with `(missing)` or `(no such name)` while it has no effect. A setting says what it does, or that steward doesn't know it. Others mark `new` and `changed from …` since the last load.
-- **Errors:** these block saving: a setting before any project, a setting that isn't `key: value`, an `@Host` or `default` project, a project that is a file, the same project twice, the same key twice in a project, a key that isn't names joined by dots, a key with settings under it (`a` and `a.b`), a value a known setting doesn't take, and an edited header line.
+- **Hints:** a project says whether it's a `folder` (with where a relative one points), a `named session` or `every other project` (`default`), muted with `(missing)` or `(no such name)` while it has no effect. A setting says what it does, or that steward doesn't know it. Others mark `new` and `changed from …` since the last load.
+- **Errors:** these block saving: a setting before any project, a setting that isn't `key: value`, an `@Host` or `default (ssh|docker)` project, a project that is a file, the same project twice, the same key twice in a project, a key that isn't names joined by dots, a key with settings under it (`a` and `a.b`), a value a known setting doesn't take, and an edited header line.
 - **Keys:** the same save and reload keys as the other screens. `{` / `}` move to the previous/next project, and `gf` opens the project's folder. Completion opens as you type, as on the themes screen:
-  - **on a project's line:** the local sessions' `prefix,$` names and names, then the folders the pickers offer, `./name` for one of the code folder's (any folder after `/` or `~`);
-  - **on a setting's line:** the known settings the project lacks;
+  - **on a project's line:** `default`, the local sessions' `prefix,$` names and names, then the folders the pickers offer, `./name` for one of the code folder's (any folder after `/` or `~`);
+  - **on a setting's line:** the known settings the project lacks (for `diagnostics.<name>`, the language servers running in this Neovim, then the bare `diagnostics.` to finish);
   - **after `key: `:** that setting's values.
 
 ## Setup

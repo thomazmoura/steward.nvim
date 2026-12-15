@@ -32,6 +32,7 @@
 --   {
 --     "version": 1,
 --     "projects": {
+--       "default": { "diagnostics": { "default": "warn" } },
 --       "RelentlessBadger": { "sql": { "dialect": "postgres" } }
 --     }
 --   }
@@ -282,8 +283,8 @@ local function sorted_json(value)
   return "{ " .. table.concat(fields, ", ") .. " }"
 end
 
---- The project settings file at `path`: { projects = { { key, settings } } (sorted by key,
---- ignoring case; projects whose settings are not an object left out), extra }. A missing file
+--- The project settings file at `path`: { projects = { { key, settings } } (default first, then
+--- sorted by key, ignoring case; projects whose settings are not an object left out), extra }. A missing file
 --- is an empty one; one that cannot be read or parsed is nil and the error.
 ---@param path string
 ---@return table|nil data
@@ -304,6 +305,9 @@ function M.load_settings(path)
     end
   end
   table.sort(data.projects, function(a, b)
+    if (a.key == "default") ~= (b.key == "default") then
+      return a.key == "default"
+    end
     return a.key:lower() < b.key:lower()
   end)
   return data

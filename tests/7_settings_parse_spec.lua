@@ -89,8 +89,27 @@ T.test("errors: a setting before a project, duplicates, bad keys, a value and an
   has(errors, "Line 10: ./acme is already on line 4")
   has(errors, "Line 11: ./file is a file")
   has(errors, "Line 12: a setting is key: value")
-  has(errors, "Line 13: Proj@host: a project is a folder or a session's name")
-  has(errors, "Line 14: default: a project is")
+  has(errors, "Line 13: Proj@host: a project is a folder, a session's name or default")
+  for _, message in ipairs(errors) do
+    T.ok(not message:find("^Line 14"), "default is a project: " .. message)
+  end
+end)
+
+T.test("default is a project; diagnostics.* take a level, for any server or filetype", function()
+  local entries, errors = check({
+    "Projects",
+    "   default",
+    "      diagnostics.default: warn",
+    "   acme",
+    "      diagnostics.postgres_lsp: hint",
+    "      diagnostics.sql: info",
+    "      diagnostics.ts_ls: loud",
+  })
+  T.eq(entries.projects[1].kind, "default")
+  T.eq(errors, { "Line 7: diagnostics.ts_ls is error or warn or info or hint" })
+  T.eq(entries.projects[2].settings[1].known.key, "diagnostics.")
+  T.eq(parse.setting("diagnostics.default").pattern, nil)
+  T.eq(parse.setting("diagnostics.a.b"), nil)
 end)
 
 T.test("the indentation is the hierarchy: one level a project, two a setting", function()
@@ -134,4 +153,15 @@ T.test("the store reads and writes the file, sorted, unknown keys kept", functio
     "",
   }, "\n"))
   T.eq(store.load_settings(T.dir .. "/none.json"), { projects = {}, extra = {} })
+end)
+
+T.test("the store puts default first", function()
+  local path = T.dir .. "/project-settings.json"
+  T.write(path, vim.json.encode({
+    version = 1,
+    projects = { Acme = { sql = { dialect = "postgres" } }, default = { diagnostics = { default = "warn" } }, Zeta = {} },
+  }))
+  T.eq(vim.tbl_map(function(project)
+    return project.key
+  end, store.load_settings(path).projects), { "default", "Acme", "Zeta" })
 end)

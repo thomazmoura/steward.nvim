@@ -95,8 +95,9 @@ T.test("completion: projects one level in, settings two levels in, then their va
     local start = choices.omnifunc(1, "")
     return vim.tbl_map(choices.word, choices.omnifunc(0, line:sub(start + 1, #line - 1)))
   end
-  T.eq(words({ "   ./acme", "   " }, 2), { "./beta" })
-  T.eq(words({ "   ./acme", "      " }, 2), { "sql.dialect: " })
-  T.eq(words({ "   ./acme", "      sql.dialect: sqlserver", "      " }, 3), {})
+  T.eq(words({ "   ./acme", "   " }, 2), { "default", "./beta" })
+  T.eq(words({ "   ./acme", "      " }, 2), { "sql.dialect: ", "diagnostics.default: ", "diagnostics." })
+  T.eq(words({ "   ./acme", "      sql.dialect: sqlserver", "      diagnostics.default: warn", "      " }, 4), { "diagnostics." })
+  T.eq(words({ "   ./acme", "      diagnostics.sql: " }, 2), { "error", "warn", "info", "hint" })
   T.eq(words({ "   ./acme", "      sql.dialect: " }, 2), { "sqlserver", "postgres" })
 end)

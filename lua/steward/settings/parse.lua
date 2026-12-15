@@ -16,9 +16,11 @@
 --                 ~/... or absolute, as projects.json's paths. A folder of the code folder is
 --                 ./name. The files in it, or in a folder under it (the deepest project wins)
 --   SessionName   anything else: NeoVim in the tmux session of that name or prefix+$ label
+--   default       the files no other project sets a section for
 -- dev-environment's NeoVim (config/project_settings.lua) takes a setting from the deepest
--- Directory holding the file, else from its session's SessionName. A folder that does not exist
--- and a name no session has are allowed (shown muted). @Host and default keys are not projects.
+-- Directory holding the file, else from its session's SessionName, else from default. A folder that does not exist
+-- and a name no session has are allowed (shown muted). default is a project; default (ssh|docker)
+-- and @Host keys are not.
 -- A setting's key is its path in the project's object, dotted: sql.dialect is
 -- { "sql": { "dialect": ... } }. The settings in M.SETTINGS are checked (their values are a
 -- choice); others are kept as typed, a value that reads as JSON (true, 3, [1, 2]) as that,
@@ -31,13 +33,28 @@ local split = themes.split
 
 M.SECTION = { key = "projects", title = "Projects", hint = "a project folder, then its settings one level under it" }
 
--- The settings dev-environment reads, in completion's order: their key, the values they take
--- and what they do
+local LEVELS = { "error", "warn", "info", "hint" }
+
+-- The settings dev-environment reads, in completion's order: their key (or, for a family of
+-- keys, a Lua `pattern` and the `key` completion offers as their stem), the values they take and
+-- what they do. diagnostics.* is config/diagnostic_levels.lua's: the lowest level shown in the
+-- code, the default one first, overridden per language server (postgres_lsp) or filetype (sql).
 M.SETTINGS = {
   {
     key = "sql.dialect",
     values = { "sqlserver", "postgres" },
     hint = "language servers of its .sql files",
+  },
+  {
+    key = "diagnostics.default",
+    values = LEVELS,
+    hint = "lowest diagnostic level shown in the code",
+  },
+  {
+    key = "diagnostics.",
+    pattern = "^diagnostics%.[%w_%-]+$",
+    values = LEVELS,
+    hint = "the same, for a language server or a filetype",
   },
 }
 
@@ -52,7 +69,12 @@ local SETTING_INDENT = string.rep(" ", 2 * WIDTH)
 ---@return table|nil
 function M.setting(key)
   for _, setting in ipairs(M.SETTINGS) do
-    if setting.key == key then
+    if setting.key == key and not setting.pattern then
+      return setting
+    end
+  end
+  for _, setting in ipairs(M.SETTINGS) do
+    if setting.pattern and key:match(setting.pattern) then
       return setting
     end
   end
@@ -224,8 +246,8 @@ function M.validate(entries, root, names)
       end
     elseif project.kind == "session" then
       project.known = names[project.key] == true
-    else
-      fail(project, ("%s: a project is a folder or a session's name (no default, no @host: each machine has its own file)"):format(project.key))
+    elseif project.kind ~= "default" then
+      fail(project, ("%s: a project is a folder, a session's name or default (no @host: each machine has its own file)"):format(project.key))
     end
     if seen_projects[identity] then
       project.duplicate = true
